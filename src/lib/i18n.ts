@@ -272,7 +272,7 @@ export const UI_STRINGS: Record<LangCode, UiStrings> = {
       retry: 'மீண்டும் முயற்சி செய்க',
       translationFallbackBanner:
         'குறிப்பு: இந்தப் பதிவின் தமிழ் மொழிபெயர்ப்பு இன்னும் சேர்க்கப்படாததால் ஆங்கிலப் பதிப்பு காட்டப்படுகிறது.',
-      copyright: '© 2026 ஈ.சி.ஐ தூய மத்தேயு தேவாலயம் (E.C.I St. Matthew’s Church). அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.',
+      copyright: '© 2026 இ.சி.ஐ தூய மத்தேயு தேவாலயம் (E.C.I St. Matthew’s Church). அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.',
       privacyPolicy: 'தனியுரிமைக் கொள்கை',
       termsOfUse: 'பயன்பாட்டு விதிமுறைகள்',
       notFoundTitle: 'பக்கம் கிடைக்கவில்லை',

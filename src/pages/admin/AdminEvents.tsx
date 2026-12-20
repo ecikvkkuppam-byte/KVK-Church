@@ -1,12 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { Edit3, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Edit3, Plus, Trash2 } from 'lucide-react';
 import { useAdminApi } from './useAdminApi.ts';
+import { useSite } from '../../contexts/SiteContext.tsx';
+
+function toLocalDateTimeInput(value: string | Date | null | undefined): string {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
 
 export function AdminEvents() {
   const { request } = useAdminApi();
+  const { reload: reloadPublicSite } = useSite();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -23,9 +36,11 @@ export function AdminEvents() {
   }, [request]);
 
   const startNew = () => {
+    setSuccessMsg(null);
+    setError(null);
     setEditing({
       id: null,
-      startAt: new Date().toISOString().slice(0, 16),
+      startAt: toLocalDateTimeInput(new Date()),
       endAt: '',
       venue: '',
       mapsUrl: '',
@@ -40,12 +55,14 @@ export function AdminEvents() {
   };
 
   const startEdit = (ev: any) => {
+    setSuccessMsg(null);
+    setError(null);
     const ta = ev.translations?.find((t: any) => t.languageCode === 'ta') || {};
     const en = ev.translations?.find((t: any) => t.languageCode === 'en') || {};
     setEditing({
       id: ev.id,
-      startAt: new Date(ev.startAt).toISOString().slice(0, 16),
-      endAt: ev.endAt ? new Date(ev.endAt).toISOString().slice(0, 16) : '',
+      startAt: toLocalDateTimeInput(ev.startAt),
+      endAt: ev.endAt ? toLocalDateTimeInput(ev.endAt) : '',
       venue: ev.venue,
       mapsUrl: ev.mapsUrl || '',
       bannerUrl: ev.bannerUrl || '',
@@ -74,10 +91,13 @@ export function AdminEvents() {
     }
 
     setSaving(true);
+    setSuccessMsg(null);
     try {
+      const startDate = new Date(editing.startAt);
+      const endDate = editing.endAt ? new Date(editing.endAt) : null;
       const payload = {
-        startAt: editing.startAt,
-        endAt: editing.endAt,
+        startAt: Number.isNaN(startDate.getTime()) ? editing.startAt : startDate.toISOString(),
+        endAt: endDate && !Number.isNaN(endDate.getTime()) ? endDate.toISOString() : '',
         venue: editing.venue,
         mapsUrl: editing.mapsUrl,
         bannerUrl: editing.bannerUrl,
@@ -96,8 +116,15 @@ export function AdminEvents() {
           body: JSON.stringify(payload),
         });
       }
+      const savedStatus = editing.status;
       setEditing(null);
       load();
+      await reloadPublicSite();
+      setSuccessMsg(
+        savedStatus === 'draft'
+          ? 'Event saved as Draft. Set Status to "Published (Upcoming)" for it to appear on the public website.'
+          : 'Event saved and published to the live website.'
+      );
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -106,8 +133,15 @@ export function AdminEvents() {
   };
 
   const handleDelete = async (id: string) => {
-    await request(`/api/admin/events/${id}`, { method: 'DELETE' });
-    load();
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await request(`/api/admin/events/${id}`, { method: 'DELETE' });
+      load();
+      await reloadPublicSite();
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete event.');
+    }
   };
 
   return (
@@ -132,6 +166,18 @@ export function AdminEvents() {
       {error && (
         <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
           {error}
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+          <Link to="/en/events" className="text-xs font-semibold underline hover:text-emerald-950">
+            View Events Page →
+          </Link>
         </div>
       )}
 

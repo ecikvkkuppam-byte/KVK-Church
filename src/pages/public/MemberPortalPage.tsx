@@ -164,7 +164,7 @@ export function MemberPortalPage({ lang }: { lang: LangCode }) {
         lang={lang}
         title={
           lang === 'ta'
-            ? 'உறுப்பினர் குறிப்பேடு | ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+            ? 'உறுப்பினர் குறிப்பேடு | இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
             : "Member Notebook & Bookmarks | E.C.I St. Matthew's Church"
         }
         description={

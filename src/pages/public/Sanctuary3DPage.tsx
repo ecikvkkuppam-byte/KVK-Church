@@ -51,12 +51,12 @@ export function Sanctuary3DPage({ lang }: { lang: LangCode }) {
         lang={lang}
         title={
           lang === 'ta'
-            ? '3D ஆலயப் பார்வை | ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+            ? '3D ஆலயப் பார்வை | இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
             : "3D Sanctuary Reconstruction & Tour | E.C.I St. Matthew's Church"
         }
         description={
           lang === 'ta'
-            ? 'கே.வி.கே குப்பம் ஈ.சி.ஐ தூய மத்தேயு தேவாலயத்தின் முப்பரிமாண (3D) உட்புற மறுஉருவாக்கம் மற்றும் நேரடி 3D சுற்றுலா.'
+            ? 'கே.வி.கே குப்பம் இ.சி.ஐ தூய மத்தேயு தேவாலயத்தின் முப்பரிமாண (3D) உட்புற மறுஉருவாக்கம் மற்றும் நேரடி 3D சுற்றுலா.'
             : "Interactive 3D architectural reconstruction and photorealistic render showcase of E.C.I St. Matthew's Church, KVK Kuppam."
         }
       />
@@ -269,7 +269,7 @@ export function Sanctuary3DPage({ lang }: { lang: LangCode }) {
                   src={SANCTUARY_RENDER_URL}
                   alt={
                     lang === 'ta'
-                      ? 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம் - 3D கட்டிடக்கலைத் தோற்றம்'
+                      ? 'இ.சி.ஐ தூய மத்தேயு தேவாலயம் - 3D கட்டிடக்கலைத் தோற்றம்'
                       : "E.C.I St. Matthew's Church KVK Kuppam - Photorealistic 3D Interior Render"
                   }
                   className="w-full h-full object-cover"

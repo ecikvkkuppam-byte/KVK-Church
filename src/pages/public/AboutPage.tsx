@@ -32,7 +32,7 @@ export function AboutPage({ lang }: { lang: LangCode }) {
   const pageTitle =
     resolved.item?.seoTitle ||
     resolved.item?.title ||
-    (lang === 'ta' ? 'எங்களைப் பற்றி | ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்' : "About Us | E.C.I St. Matthew's Church");
+    (lang === 'ta' ? 'எங்களைப் பற்றி | இ.சி.ஐ தூய மத்தேயு தேவாலயம்' : "About Us | E.C.I St. Matthew's Church");
 
   return (
     <>

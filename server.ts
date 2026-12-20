@@ -206,12 +206,23 @@ export async function createExpressApp(options?: { serveFrontend?: boolean }) {
         with: { translations: true },
       });
 
-      const upcomingEvents = await db.query.events.findMany({
+      const startOfToday = new Date();
+      startOfToday.setUTCHours(0, 0, 0, 0);
+
+      const allPublishedEvents = await db.query.events.findMany({
         where: eq(events.status, 'published'),
         orderBy: [asc(events.startAt)],
-        limit: 3,
         with: { translations: true },
       });
+
+      const futurePublishedEvents = allPublishedEvents.filter(
+        (ev) => new Date(ev.startAt).getTime() >= startOfToday.getTime()
+      );
+      const pastPublishedEvents = allPublishedEvents
+        .filter((ev) => new Date(ev.startAt).getTime() < startOfToday.getTime())
+        .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
+
+      const upcomingEvents = [...futurePublishedEvents, ...pastPublishedEvents].slice(0, 3);
 
       const publishedMinistries = await db.query.ministries.findMany({
         where: eq(ministries.status, 'published'),
@@ -233,6 +244,7 @@ export async function createExpressApp(options?: { serveFrontend?: boolean }) {
         with: { translations: true },
       });
 
+      res.set('Cache-Control', 'no-store');
       res.json({
         settings,
         latestSermon: latestSermons[0] || null,
@@ -305,7 +317,18 @@ export async function createExpressApp(options?: { serveFrontend?: boolean }) {
         orderBy: [asc(events.startAt)],
         with: { translations: true },
       });
-      res.json(list);
+      const startOfToday = new Date();
+      startOfToday.setUTCHours(0, 0, 0, 0);
+      const sorted = [...list].sort((a, b) => {
+        const aTime = new Date(a.startAt).getTime();
+        const bTime = new Date(b.startAt).getTime();
+        const aUpcoming = a.status === 'published' && aTime >= startOfToday.getTime();
+        const bUpcoming = b.status === 'published' && bTime >= startOfToday.getTime();
+        if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1;
+        return aUpcoming ? aTime - bTime : bTime - aTime;
+      });
+      res.set('Cache-Control', 'no-store');
+      res.json(sorted);
     } catch (error) {
       console.error('Fetch events failed:', error);
       res.status(500).json({ error: 'Failed to load events' });
@@ -478,7 +501,7 @@ export async function createExpressApp(options?: { serveFrontend?: boolean }) {
             .join('\n')
         : '';
 
-      const systemInstruction = `You are the warm, respectful bilingual Church Companion Assistant for E.C.I St. Matthew's Church (ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்).
+      const systemInstruction = `You are the warm, respectful bilingual Church Companion Assistant for E.C.I St. Matthew's Church (இ.சி.ஐ தூய மத்தேயு தேவாலயம்).
 Respond in ${lang === 'ta' ? 'natural, respectful Tamil (தமிழ்) unless the user writes in English' : 'clear, welcoming English unless the user writes in Tamil'}.
 Help visitors and congregation members with worship timings, ministries (Sunday School, VBS, Youth, Women's & Men's Fellowship, Family Worship, Prayer Meetings, Evangelism), how to submit a prayer request, and Bible scripture questions.
 Strict honesty rules:

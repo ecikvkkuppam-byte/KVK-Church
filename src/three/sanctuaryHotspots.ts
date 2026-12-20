@@ -35,7 +35,7 @@ export const SANCTUARY_HOTSPOTS: SanctuaryHotspotInfo[] = [
     descriptionEn:
       'Faithful 3D architectural view of E.C.I St. Matthew’s Church—featuring the illuminated red cross, golden Tamil arch, stainless-steel communion rail, and polished grey-white marble floor.',
     descriptionTa:
-      'ஒளிரும் சிவப்பு சிலுவை, பொன் தமிழ் வளைவு, எஃகு திருவிருந்து வேலி மற்றும் பளிங்குத் தளத்துடன் கூடிய ஈ.சி.ஐ தூய மத்தேயு தேவாலயத்தின் 3D காட்சி.',
+      'ஒளிரும் சிவப்பு சிலுவை, பொன் தமிழ் வளைவு, எஃகு திருவிருந்து வேலி மற்றும் பளிங்குத் தளத்துடன் கூடிய இ.சி.ஐ தூய மத்தேயு தேவாலயத்தின் 3D காட்சி.',
     cameraPos: [0, 2.25, 7.25],
     targetPos: [0, 2.05, -3.6],
   },

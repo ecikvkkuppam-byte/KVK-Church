@@ -207,7 +207,7 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
         lang={lang}
         title={
           lang === 'ta'
-            ? 'படைப்பகம் & ஊடகப் பணிமனை | ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+            ? 'படைப்பகம் & ஊடகப் பணிமனை | இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
             : "Ministry Creative Studio | E.C.I St. Matthew's Church"
         }
         description={

@@ -14,12 +14,12 @@ export function HomePage({ lang }: { lang: LangCode }) {
 
   const churchName =
     lang === 'ta'
-      ? s?.churchNameTa || 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+      ? s?.churchNameTa || 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
       : s?.churchNameEn || "E.C.I St. Matthew's Church";
   const secondaryName =
     lang === 'ta'
       ? s?.churchNameEn || "E.C.I St. Matthew's Church"
-      : s?.churchNameTa || 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்';
+      : s?.churchNameTa || 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்';
   const tagline =
     lang === 'ta'
       ? s?.taglineTa || 'விசுவாசத்தில் வளர்ந்து, அவருடைய அன்பைப் பகிர்வோம்'
@@ -27,7 +27,7 @@ export function HomePage({ lang }: { lang: LangCode }) {
 
   const seoTitle =
     lang === 'ta'
-      ? s?.seoTitleTa || "ஈ.சி.ஐ தூய மத்தேயு தேவாலயம் | E.C.I St. Matthew's Church"
+      ? s?.seoTitleTa || "இ.சி.ஐ தூய மத்தேயு தேவாலயம் | E.C.I St. Matthew's Church"
       : s?.seoTitleEn || "E.C.I St. Matthew's Church | Growing in Faith, Sharing His Love";
   const seoDesc =
     lang === 'ta'

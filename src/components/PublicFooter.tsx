@@ -16,12 +16,12 @@ export function PublicFooter({ lang }: PublicFooterProps) {
 
   const namePrimary =
     lang === 'ta'
-      ? s?.churchNameTa || 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+      ? s?.churchNameTa || 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
       : s?.churchNameEn || "E.C.I St. Matthew's Church";
   const nameSecondary =
     lang === 'ta'
       ? s?.churchNameEn || "E.C.I St. Matthew's Church"
-      : s?.churchNameTa || 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்';
+      : s?.churchNameTa || 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்';
 
   const address = lang === 'ta' ? s?.addressTa : s?.addressEn;
   const schedule = s?.worshipSchedule || [];

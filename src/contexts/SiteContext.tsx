@@ -66,7 +66,7 @@ export function SiteProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/public/bootstrap');
+      const res = await fetch('/api/public/bootstrap', { cache: 'no-store' });
       if (!res.ok) throw new Error('Unable to load church site data');
       const json = await res.json();
       setData(json);

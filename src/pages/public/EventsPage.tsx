@@ -13,7 +13,7 @@ export function EventsPage({ lang }: { lang: LangCode }) {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
 
   useEffect(() => {
-    fetch('/api/public/events')
+    fetch('/api/public/events', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then(setEvents)
       .finally(() => setLoading(false));

@@ -20,7 +20,7 @@ export function PublicHeader({ lang }: PublicHeaderProps) {
 
   const churchName =
     lang === 'ta'
-      ? settings?.churchNameTa || 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்'
+      ? settings?.churchNameTa || 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்'
       : settings?.churchNameEn || "E.C.I St. Matthew's Church";
 
   const navItems = [

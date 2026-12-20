@@ -1,6 +1,6 @@
 {
   "name": "E.C.I St. Matthew's Church",
-  "description": "Bilingual Tamil and English website, sermon library, devotional portal, and role-based admin CMS for E.C.I St. Matthew's Church (ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்).",
+  "description": "Bilingual Tamil and English website, sermon library, devotional portal, and role-based admin CMS for E.C.I St. Matthew's Church (இ.சி.ஐ தூய மத்தேயு தேவாலயம்).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

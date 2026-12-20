@@ -406,7 +406,7 @@ test('Input security schemas block javascript:/data: XSS URLs, reserved slugs, i
   // Settings schema strips unknown/mass-assigned properties
   const settingsRes = siteSettingsSchema.safeParse({
     churchNameEn: "E.C.I St. Matthew's Church",
-    churchNameTa: 'ஈ.சி.ஐ தூய மத்தேயு தேவாலயம்',
+    churchNameTa: 'இ.சி.ஐ தூய மத்தேயு தேவாலயம்',
     __maliciousExtra: 'should-be-stripped',
     role: 'super_admin',
   });
