@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Member Profile",
+      "description": "Authenticated congregation member profile and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "preferredLang": { "type": "string", "enum": ["ta", "en"] },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "preferredLang", "role", "createdAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Saved Church Item",
+      "description": "Sermon, devotional, or event bookmarked by an authenticated member.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["sermon", "devotional", "event"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "subtitle": { "type": "string", "maxLength": 260 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "targetType", "targetId", "title", "url", "createdAt"]
+    },
+    "ReflectionNote": {
+      "title": "Personal Reflection Note",
+      "description": "Private Bible study or sermon reflection note owned by a member.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "bibleReference": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "content", "createdAt", "updatedAt"]
+    },
+    "StudioCreation": {
+      "title": "AI Creative Studio History Entry",
+      "description": "Metadata log of prompts and aspect ratios run in the Church Creative Studio (never stores large binary media blobs).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["image_generate", "image_edit", "video_animate", "maps_grounding"] },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "aspectRatio": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "kind", "prompt", "model", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Member profiles containing email PII, strictly isolated to document owner or verified admin."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Bookmarks saved by the owning member, gated on parent user document existence and UID equality."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/ReflectionNote" },
+      "description": "Private spiritual reflection notes strictly owned by the signed-in member."
+    },
+    "/users/{userId}/studioCreations/{creationId}": {
+      "schema": { "$ref": "#/entities/StudioCreation" },
+      "description": "Prompt metadata logs for Creative Studio sessions owned by the signed-in member."
+    }
+  }
+}

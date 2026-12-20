@@ -1,0 +1,184 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Bookmark, Check, Share2 } from 'lucide-react';
+import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
+import { LangCode, resolveTranslation } from '../../utils/bilingual.ts';
+import { UI_STRINGS } from '../../lib/i18n.ts';
+import { SeoSync } from '../../components/SeoSync.tsx';
+import { TranslationFallbackNotice } from '../../components/TranslationFallbackNotice.tsx';
+import {
+  auth,
+  googleAuthProvider,
+  listBookmarks,
+  removeBookmark,
+  saveBookmark,
+} from '../../lib/firebase.ts';
+
+export function DevotionDetailPage({ lang }: { lang: LangCode }) {
+  const { id } = useParams();
+  const t = UI_STRINGS[lang];
+  const [item, setItem] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(auth.currentUser);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savingBookmark, setSavingBookmark] = useState(false);
+
+  useEffect(() => {
+    setLoading(true);
+    fetch(`/api/public/devotionals/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setItem)
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, (u) => {
+      setFirebaseUser(u);
+      if (u && id) {
+        listBookmarks(u.uid)
+          .then((bms) => {
+            const match = bms.find((b) => b.targetType === 'devotional' && b.targetId === id);
+            setSavedId(match ? match.id : null);
+          })
+          .catch(() => {});
+      } else {
+        setSavedId(null);
+      }
+    });
+  }, [id]);
+
+  const tr = resolveTranslation(item?.translations, lang);
+
+  const handleShare = async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleToggleBookmark = async () => {
+    if (!item || !id || savingBookmark) return;
+    setSavingBookmark(true);
+    try {
+      let user = firebaseUser;
+      if (!user) {
+        const cred = await signInWithPopup(auth, googleAuthProvider);
+        user = cred.user;
+      }
+      if (savedId) {
+        await removeBookmark(user.uid, savedId);
+        setSavedId(null);
+      } else {
+        const newId = await saveBookmark(user, {
+          targetType: 'devotional',
+          targetId: id,
+          title: tr.item?.title || 'Devotional',
+          subtitle: `${item.bibleReference} · ${item.publicationDate}`,
+          url: `/${lang}/devotion/${id}`,
+        });
+        setSavedId(newId);
+      }
+    } catch {
+      // Sign-in cancelled or blocked
+    } finally {
+      setSavingBookmark(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16">
+        <div className="h-64 rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
+      </div>
+    );
+  }
+
+  if (!item) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-4">
+        <h1 className="font-display text-2xl font-semibold text-[#17365D]">
+          {t.common.notFoundTitle}
+        </h1>
+        <Link to={`/${lang}/devotion`} className="text-sm font-semibold text-[#17365D] hover:underline">
+          {t.devotion.backToList}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SeoSync
+        lang={lang}
+        title={`${tr.item?.title || 'Devotional'} | E.C.I St. Matthew's Church`}
+        description={item.bibleReference}
+      />
+
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+        <Link
+          to={`/${lang}/devotion`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#17365D] hover:underline"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{t.devotion.backToList}</span>
+        </Link>
+
+        <TranslationFallbackNotice lang={lang} visible={tr.isFallback} />
+
+        <article className="bg-[#FFFFFF] border border-[#E5E7EB] rounded-2xl p-6 sm:p-10 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-[#6B7280] flex items-center gap-2 tabular-nums">
+              <span>{item.publicationDate}</span>
+              <span aria-hidden="true">·</span>
+              <span>{item.bibleReference}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleToggleBookmark}
+                disabled={savingBookmark}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                  savedId
+                    ? 'bg-[#17365D] text-white border-[#17365D]'
+                    : 'border-[#E5E7EB] text-[#202938] hover:bg-[#FAF9F6]'
+                }`}
+              >
+                <Bookmark className={`w-3.5 h-3.5 ${savedId ? 'fill-current text-[#C8A45D]' : ''}`} />
+                <span>
+                  {savedId
+                    ? lang === 'ta'
+                      ? 'சேமிக்கப்பட்டது'
+                      : 'Saved'
+                    : lang === 'ta'
+                      ? 'சேமி'
+                      : 'Save'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5E7EB] text-xs font-medium text-[#202938] hover:bg-[#FAF9F6] cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-[#287D54]" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5" />
+                )}
+                <span>{copied ? t.sections.linkCopied : t.sections.shareLink}</span>
+              </button>
+            </div>
+          </div>
+
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#17365D]">
+            {tr.item?.title}
+          </h1>
+
+          <div className="text-base text-[#202938] leading-relaxed whitespace-pre-line max-w-prose">
+            {tr.item?.content}
+          </div>
+        </article>
+      </div>
+    </>
+  );
+}
