@@ -1,10 +1,38 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Request, Response, NextFunction } from 'express';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { profiles } from '../db/schema.ts';
 import { AdminModule, canAccessAdminModule } from '../utils/validation.ts';
-import supabaseConfig from '../../supabase-config.json';
+
+function readPublicSupabaseConfig(): { url: string; publishableKey: string } {
+  const candidates = [
+    path.resolve(process.cwd(), 'supabase-config.json'),
+    path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../supabase-config.json'),
+  ];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+          url?: string;
+          publishableKey?: string;
+        };
+        return {
+          url: typeof parsed.url === 'string' ? parsed.url : '',
+          publishableKey:
+            typeof parsed.publishableKey === 'string' ? parsed.publishableKey : '',
+        };
+      }
+    } catch {
+      // Ignore unreadable file and try next candidate
+    }
+  }
+  return { url: '', publishableKey: '' };
+}
+
+const supabaseConfig = readPublicSupabaseConfig();
 
 export interface VerifiedAuthUser {
   uid: string;

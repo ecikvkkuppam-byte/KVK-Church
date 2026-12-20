@@ -10,14 +10,39 @@ export function EventsPage({ lang }: { lang: LangCode }) {
   const t = UI_STRINGS[lang];
   const [events, setEvents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
 
-  useEffect(() => {
+  const loadEvents = () => {
+    setLoading(true);
+    setError(null);
     fetch('/api/public/events', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then(setEvents)
+      .then(async (r) => {
+        if (!r.ok) {
+          throw new Error(
+            lang === 'ta'
+              ? 'நிகழ்வுகளைப் பதிவேற்ற முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.'
+              : 'Unable to load events right now. Please try again shortly.'
+          );
+        }
+        return r.json();
+      })
+      .then((data) => setEvents(Array.isArray(data) ? data : []))
+      .catch((err: any) => {
+        setEvents([]);
+        setError(
+          err?.message ||
+            (lang === 'ta'
+              ? 'நிகழ்வுகளைப் பதிவேற்ற முடியவில்லை.'
+              : 'Unable to load events right now.')
+        );
+      })
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => {
+    loadEvents();
+  }, [lang]);
 
   const upcoming = useMemo(
     () => events.filter((e) => e.status === 'published'),
@@ -78,6 +103,17 @@ export function EventsPage({ lang }: { lang: LangCode }) {
             {[0, 1].map((i) => (
               <div key={i} className="h-72 rounded-2xl bg-white border border-[#E5E7EB] animate-pulse" />
             ))}
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-10 text-center space-y-4">
+            <p className="text-sm text-red-700">{error}</p>
+            <button
+              type="button"
+              onClick={loadEvents}
+              className="px-4 py-2 rounded-lg bg-[#17365D] text-white text-sm font-semibold hover:bg-[#102644] cursor-pointer"
+            >
+              {lang === 'ta' ? 'மீண்டும் முயற்சிக்கவும்' : 'Retry'}
+            </button>
           </div>
         ) : visible.length === 0 ? (
           <div className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-12 text-center text-sm text-[#6B7280]">
