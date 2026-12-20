@@ -19,7 +19,11 @@ function resolveSslConfig(host?: string): false | { rejectUnauthorized: true; ca
   if (!host || host.startsWith('/')) {
     return false;
   }
-  if (process.env.SQL_SSL !== 'true') {
+  const isSupabaseHost =
+    host.endsWith('.supabase.co') ||
+    host.endsWith('.supabase.com') ||
+    host.includes('.pooler.supabase.com');
+  if (process.env.SQL_SSL !== 'true' && !isSupabaseHost) {
     return false;
   }
   const rawCa = process.env.SQL_SSL_CA?.trim();
@@ -39,22 +43,49 @@ function resolveSslConfig(host?: string): false | { rejectUnauthorized: true; ca
   return { rejectUnauthorized: true };
 }
 
+function extractHostFromConnectionUrl(connUrl?: string): string | undefined {
+  if (!connUrl) return undefined;
+  try {
+    return new URL(connUrl).hostname || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const createPool = () => {
   if (!global._postgresPool) {
-    const host = process.env.SQL_HOST;
-    const port = resolvePort(process.env.SQL_PORT);
-    const ssl = resolveSslConfig(host);
+    const connectionUrl = (
+      process.env.DATABASE_URL ||
+      process.env.POSTGRES_URL ||
+      ''
+    ).trim();
+    const maxClients = process.env.VERCEL === '1' ? 3 : 10;
 
-    global._postgresPool = new Pool({
-      host,
-      ...(port ? { port } : {}),
-      user: process.env.SQL_USER,
-      password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
-      ...(ssl ? { ssl } : {}),
-      max: 10,
-      connectionTimeoutMillis: 15000,
-    });
+    if (connectionUrl) {
+      const parsedHost = extractHostFromConnectionUrl(connectionUrl);
+      const ssl = resolveSslConfig(parsedHost);
+      global._postgresPool = new Pool({
+        connectionString: connectionUrl,
+        ...(ssl ? { ssl } : {}),
+        max: maxClients,
+        connectionTimeoutMillis: 15000,
+      });
+    } else {
+      const host = process.env.SQL_HOST?.trim();
+      const port = resolvePort(process.env.SQL_PORT);
+      const ssl = resolveSslConfig(host);
+
+      global._postgresPool = new Pool({
+        host,
+        ...(port ? { port } : {}),
+        user: process.env.SQL_USER,
+        password: process.env.SQL_PASSWORD,
+        database: process.env.SQL_DB_NAME,
+        ...(ssl ? { ssl } : {}),
+        max: maxClients,
+        connectionTimeoutMillis: 15000,
+      });
+    }
 
     global._postgresPool.on('error', (err) => {
       console.error('Unexpected error on idle SQL pool client:', err);
