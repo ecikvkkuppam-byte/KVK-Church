@@ -35,8 +35,31 @@ const NAV_ITEMS: { to: string; label: string; module: AdminModule; icon: React.C
 ];
 
 export function AdminLayout() {
-  const { user, profile, loading, authError, signInWithGoogle, signOut } = useAuth();
+  const {
+    user,
+    profile,
+    loading,
+    isConfigured,
+    authError,
+    signInWithGoogle,
+    signInWithEmail,
+    signOut,
+  } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleEmailSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !password || submitting) return;
+    setSubmitting(true);
+    try {
+      await signInWithEmail(email, password);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -58,10 +81,24 @@ export function AdminLayout() {
               Church Admin Portal
             </h1>
             <p className="text-sm text-[#64748B] leading-relaxed">
-              Sign in with an authorized Google account to manage bilingual pages, sermons,
+              Sign in with your authorized Supabase account to manage bilingual pages, sermons,
               events, devotionals, media, and confidential prayer requests.
             </p>
           </div>
+
+          {!isConfigured && (
+            <div
+              role="alert"
+              className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900"
+            >
+              Supabase Auth is not configured yet. Add{' '}
+              <span className="font-mono font-semibold">VITE_SUPABASE_URL</span> and{' '}
+              <span className="font-mono font-semibold">VITE_SUPABASE_ANON_KEY</span> (plus{' '}
+              <span className="font-mono font-semibold">SUPABASE_URL</span> and{' '}
+              <span className="font-mono font-semibold">SUPABASE_ANON_KEY</span>) in your
+              environment variables.
+            </div>
+          )}
 
           {authError && (
             <div
@@ -72,19 +109,72 @@ export function AdminLayout() {
             </div>
           )}
 
+          <form onSubmit={handleEmailSignIn} className="space-y-3">
+            <div>
+              <label htmlFor="admin-email" className="block text-xs font-medium text-[#334155] mb-1">
+                Email
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ecikvkkuppam@gmail.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#17365D]/30"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-medium text-[#334155] mb-1"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#17365D]/30"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!isConfigured || submitting}
+              className="w-full py-3 px-4 rounded-xl bg-[#17365D] text-white text-sm font-semibold hover:bg-[#102644] transition-colors min-h-[44px] disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? 'Signing in...' : 'Sign in with Email'}
+            </button>
+          </form>
+
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#E2E8F0]" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-2 text-[#94A3B8]">or</span>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={signInWithGoogle}
-            className="w-full py-3 px-4 rounded-xl bg-[#17365D] text-white text-sm font-semibold hover:bg-[#102644] transition-colors min-h-[44px] cursor-pointer"
+            disabled={!isConfigured}
+            onClick={() => void signInWithGoogle('/admin')}
+            className="w-full py-2.5 px-4 rounded-xl border border-[#CBD5E1] bg-white text-[#0F172A] text-sm font-semibold hover:bg-[#F8FAFC] transition-colors min-h-[44px] disabled:opacity-50 cursor-pointer"
           >
-            Sign in with Google
+            Continue with Google
           </button>
 
           <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-[#64748B]">
             <Link to="/ta" className="hover:text-[#0F172A] hover:underline">
               ← Return to Public Site
             </Link>
-            <span>Role-Based Access Control</span>
+            <span>Supabase Auth · RBAC</span>
           </div>
         </div>
       </div>

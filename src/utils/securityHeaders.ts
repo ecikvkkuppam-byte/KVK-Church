@@ -16,6 +16,8 @@ export function buildContentSecurityPolicy({ isProduction }: SecurityHeaderOptio
   const connectSrc = [
     "'self'",
     ...(isProduction ? [] : ['ws:', 'wss:']),
+    'https://*.supabase.co',
+    'wss://*.supabase.co',
     'https://*.googleapis.com',
     'https://*.gstatic.com',
     'https://identitytoolkit.googleapis.com',

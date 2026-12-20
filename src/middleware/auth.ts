@@ -1,10 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
-import { DecodedIdToken } from 'firebase-admin/auth';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { eq, sql } from 'drizzle-orm';
-import { adminAuth } from '../lib/firebase-admin.ts';
 import { db } from '../db/index.ts';
 import { profiles } from '../db/schema.ts';
 import { AdminModule, canAccessAdminModule } from '../utils/validation.ts';
+
+export interface VerifiedAuthUser {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
+}
 
 export interface ProfileRecord {
   id: string;
@@ -16,17 +22,35 @@ export interface ProfileRecord {
 }
 
 export interface AuthRequest extends Request {
-  user?: DecodedIdToken;
+  user?: VerifiedAuthUser;
   profile?: ProfileRecord;
 }
 
 const OWNER_EMAIL = 'ecikvkkuppam@gmail.com';
 
-async function getOrCreateProfile(decoded: DecodedIdToken): Promise<ProfileRecord> {
-  const uid = decoded.uid;
-  const rawEmail = (decoded.email || '').toLowerCase();
-  const verifiedEmail = decoded.email_verified === true ? rawEmail : '';
-  const displayName = decoded.name || (verifiedEmail || rawEmail).split('@')[0] || 'Church Staff';
+let cachedSupabase: SupabaseClient | null = null;
+
+function getServerSupabaseClient(): SupabaseClient | null {
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  if (!url || !key) return null;
+  if (!cachedSupabase) {
+    cachedSupabase = createClient(url, key, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+  }
+  return cachedSupabase;
+}
+
+async function getOrCreateProfile(verifiedUser: VerifiedAuthUser): Promise<ProfileRecord> {
+  const uid = verifiedUser.uid;
+  const rawEmail = (verifiedUser.email || '').toLowerCase();
+  const verifiedEmail = verifiedUser.emailVerified ? rawEmail : '';
+  const displayName =
+    verifiedUser.name || (verifiedEmail || rawEmail).split('@')[0] || 'Church Member';
 
   const existing = await db
     .select()
@@ -54,7 +78,7 @@ async function getOrCreateProfile(decoded: DecodedIdToken): Promise<ProfileRecor
     .where(eq(profiles.role, 'super_admin'));
   const hasSuperAdmin = (adminCountRes[0]?.count ?? 0) > 0;
   const assignedRole =
-    (!hasSuperAdmin && decoded.email_verified === true) ||
+    (!hasSuperAdmin && verifiedUser.emailVerified) ||
     (verifiedEmail && verifiedEmail === OWNER_EMAIL)
       ? 'super_admin'
       : 'viewer';
@@ -92,22 +116,50 @@ export const requireAuth = async (
     return res.status(401).json({ error: 'Unauthorized: Missing authentication token' });
   }
 
-  const token = authHeader.split('Bearer ')[1];
+  const token = authHeader.slice('Bearer '.length).trim();
   if (!token) {
     return res.status(401).json({ error: 'Unauthorized: Empty token' });
   }
 
+  const supabase = getServerSupabaseClient();
+  if (!supabase) {
+    return res.status(503).json({
+      error:
+        'Supabase Auth is not configured on the server. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.',
+    });
+  }
+
   try {
-    const decodedToken = await adminAuth.verifyIdToken(token);
-    req.user = decodedToken;
-    const profile = await getOrCreateProfile(decodedToken);
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data?.user) {
+      return res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
+    }
+
+    const supaUser = data.user;
+    const meta = (supaUser.user_metadata || {}) as Record<string, unknown>;
+    const metaName =
+      typeof meta.full_name === 'string' && meta.full_name.trim()
+        ? meta.full_name.trim().slice(0, 120)
+        : typeof meta.name === 'string' && meta.name.trim()
+          ? meta.name.trim().slice(0, 120)
+          : null;
+
+    const verifiedUser: VerifiedAuthUser = {
+      uid: supaUser.id,
+      email: supaUser.email || null,
+      emailVerified: Boolean(supaUser.email_confirmed_at),
+      name: metaName,
+    };
+
+    req.user = verifiedUser;
+    const profile = await getOrCreateProfile(verifiedUser);
     if (!profile.isActive) {
       return res.status(403).json({ error: 'Account access has been deactivated.' });
     }
     req.profile = profile;
     next();
   } catch (error) {
-    console.error('Authentication verification failed:', error);
+    console.error('Supabase authentication verification failed:', error);
     return res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
   }
 };

@@ -1,26 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Bookmark, Check, Share2 } from 'lucide-react';
-import { onAuthStateChanged, signInWithPopup, User } from 'firebase/auth';
 import { LangCode, resolveTranslation } from '../../utils/bilingual.ts';
 import { UI_STRINGS } from '../../lib/i18n.ts';
 import { SeoSync } from '../../components/SeoSync.tsx';
 import { TranslationFallbackNotice } from '../../components/TranslationFallbackNotice.tsx';
-import {
-  auth,
-  googleAuthProvider,
-  listBookmarks,
-  removeBookmark,
-  saveBookmark,
-} from '../../lib/firebase.ts';
+import { useAuth } from '../../contexts/AuthContext.tsx';
+import { MemberBookmarkRecord } from '../../lib/supabase.ts';
 
 export function DevotionDetailPage({ lang }: { lang: LangCode }) {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { user, getIdToken } = useAuth();
   const t = UI_STRINGS[lang];
   const [item, setItem] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(auth.currentUser);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savingBookmark, setSavingBookmark] = useState(false);
 
@@ -33,20 +28,25 @@ export function DevotionDetailPage({ lang }: { lang: LangCode }) {
   }, [id]);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setFirebaseUser(u);
-      if (u && id) {
-        listBookmarks(u.uid)
-          .then((bms) => {
-            const match = bms.find((b) => b.targetType === 'devotional' && b.targetId === id);
-            setSavedId(match ? match.id : null);
-          })
-          .catch(() => {});
-      } else {
-        setSavedId(null);
+    if (!user || !id) {
+      setSavedId(null);
+      return;
+    }
+    void getIdToken().then(async (token) => {
+      if (!token) return;
+      try {
+        const res = await fetch('/api/member/bookmarks', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok) return;
+        const bms: MemberBookmarkRecord[] = await res.json();
+        const match = bms.find((b) => b.targetType === 'devotional' && b.targetId === id);
+        setSavedId(match ? match.id : null);
+      } catch {
+        // Ignore non-fatal bookmark lookup errors
       }
     });
-  }, [id]);
+  }, [user, id, getIdToken]);
 
   const tr = resolveTranslation(item?.translations, lang);
 
@@ -58,28 +58,43 @@ export function DevotionDetailPage({ lang }: { lang: LangCode }) {
 
   const handleToggleBookmark = async () => {
     if (!item || !id || savingBookmark) return;
+    if (!user) {
+      navigate(`/${lang}/member`);
+      return;
+    }
     setSavingBookmark(true);
     try {
-      let user = firebaseUser;
-      if (!user) {
-        const cred = await signInWithPopup(auth, googleAuthProvider);
-        user = cred.user;
+      const token = await getIdToken();
+      if (!token) {
+        navigate(`/${lang}/member`);
+        return;
       }
       if (savedId) {
-        await removeBookmark(user.uid, savedId);
-        setSavedId(null);
-      } else {
-        const newId = await saveBookmark(user, {
-          targetType: 'devotional',
-          targetId: id,
-          title: tr.item?.title || 'Devotional',
-          subtitle: `${item.bibleReference} · ${item.publicationDate}`,
-          url: `/${lang}/devotion/${id}`,
+        const res = await fetch(`/api/member/bookmarks/${savedId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
         });
-        setSavedId(newId);
+        if (res.ok) setSavedId(null);
+      } else {
+        const res = await fetch('/api/member/bookmarks', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            targetType: 'devotional',
+            targetId: id,
+            title: tr.item?.title || 'Devotional',
+            subtitle: `${item.bibleReference} · ${item.publicationDate}`,
+            url: `/${lang}/devotion/${id}`,
+          }),
+        });
+        if (res.ok) {
+          const saved: MemberBookmarkRecord = await res.json();
+          setSavedId(saved.id);
+        }
       }
-    } catch {
-      // Sign-in cancelled or blocked
     } finally {
       setSavingBookmark(false);
     }

@@ -192,6 +192,31 @@ CREATE TABLE IF NOT EXISTS "audit_logs" (
   "created_at" timestamp DEFAULT now() NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS "member_bookmarks" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "user_uid" text NOT NULL,
+  "target_type" text NOT NULL,
+  "target_id" text NOT NULL,
+  "title" text NOT NULL,
+  "subtitle" text,
+  "url" text NOT NULL,
+  "created_at" timestamp DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "member_bookmarks_user_target_uidx"
+  ON "member_bookmarks" ("user_uid", "target_type", "target_id");
+CREATE INDEX IF NOT EXISTS "member_bookmarks_user_idx" ON "member_bookmarks" ("user_uid");
+
+CREATE TABLE IF NOT EXISTS "member_notes" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "user_uid" text NOT NULL,
+  "title" text NOT NULL,
+  "bible_reference" text,
+  "content" text NOT NULL,
+  "created_at" timestamp DEFAULT now() NOT NULL,
+  "updated_at" timestamp DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "member_notes_user_idx" ON "member_notes" ("user_uid");
+
 -- Security Safeguard: Enable RLS on all tables with default-deny for anon/authenticated
 -- PostgREST clients. The Express server connects via the privileged PostgreSQL role.
 ALTER TABLE "profiles" ENABLE ROW LEVEL SECURITY;
@@ -210,3 +235,5 @@ ALTER TABLE "contact_messages" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "media_assets" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "site_settings" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "audit_logs" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "member_bookmarks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "member_notes" ENABLE ROW LEVEL SECURITY;

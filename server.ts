@@ -13,6 +13,8 @@ import {
   events,
   eventTranslations,
   mediaAssets,
+  memberBookmarks,
+  memberNotes,
   ministries,
   ministryTranslations,
   pages,
@@ -144,7 +146,11 @@ export async function createExpressApp(options?: { serveFrontend?: boolean }) {
     for (const [headerName, headerValue] of Object.entries(securityHeaders)) {
       res.setHeader(headerName, headerValue);
     }
-    if (req.path.startsWith('/api/admin') || req.path.startsWith('/api/ai')) {
+    if (
+      req.path.startsWith('/api/admin') ||
+      req.path.startsWith('/api/ai') ||
+      req.path.startsWith('/api/member')
+    ) {
       res.setHeader('Cache-Control', 'no-store');
     }
     next();
@@ -799,7 +805,154 @@ Keep answers concise, compassionate, and grounded.`;
   });
 
   // =========================================================================
-  // ADMIN API ROUTES (Protected by Firebase Auth + PostgreSQL RBAC)
+  // MEMBER PORTAL API ROUTES (Protected by Supabase Auth, owner-scoped)
+  // =========================================================================
+  app.get('/api/member/bookmarks', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.profile!.uid;
+      const rows = await db
+        .select()
+        .from(memberBookmarks)
+        .where(eq(memberBookmarks.userUid, uid))
+        .orderBy(desc(memberBookmarks.createdAt))
+        .limit(50);
+      res.json(rows);
+    } catch (error) {
+      console.error('Fetch member bookmarks failed:', error);
+      res.status(500).json({ error: 'Unable to load saved bookmarks.' });
+    }
+  });
+
+  app.post('/api/member/bookmarks', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.profile!.uid;
+      const body = req.body || {};
+      const targetType =
+        body.targetType === 'sermon' ||
+        body.targetType === 'devotional' ||
+        body.targetType === 'event'
+          ? body.targetType
+          : null;
+      const targetId = typeof body.targetId === 'string' ? body.targetId.trim().slice(0, 128) : '';
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0, 220) : '';
+      const subtitle =
+        typeof body.subtitle === 'string' && body.subtitle.trim()
+          ? body.subtitle.trim().slice(0, 260)
+          : null;
+      const rawUrl = typeof body.url === 'string' ? body.url.trim().slice(0, 300) : '';
+      const safeUrl = rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '';
+
+      if (!targetType || !targetId || !title || !safeUrl) {
+        return res.status(400).json({ error: 'Invalid bookmark payload.' });
+      }
+
+      const [saved] = await db
+        .insert(memberBookmarks)
+        .values({
+          userUid: uid,
+          targetType,
+          targetId,
+          title,
+          subtitle,
+          url: safeUrl,
+        })
+        .onConflictDoUpdate({
+          target: [memberBookmarks.userUid, memberBookmarks.targetType, memberBookmarks.targetId],
+          set: { title, subtitle, url: safeUrl },
+        })
+        .returning();
+
+      res.status(201).json(saved);
+    } catch (error) {
+      console.error('Save member bookmark failed:', error);
+      res.status(500).json({ error: 'Unable to save bookmark.' });
+    }
+  });
+
+  app.delete('/api/member/bookmarks/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const id = req.params.id;
+      if (!isUuid(id)) {
+        return res.status(400).json({ error: 'Invalid bookmark ID.' });
+      }
+      const uid = req.profile!.uid;
+      await db
+        .delete(memberBookmarks)
+        .where(and(eq(memberBookmarks.id, id), eq(memberBookmarks.userUid, uid)));
+      res.json({ deleted: true });
+    } catch (error) {
+      console.error('Delete member bookmark failed:', error);
+      res.status(500).json({ error: 'Unable to delete bookmark.' });
+    }
+  });
+
+  app.get('/api/member/notes', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.profile!.uid;
+      const rows = await db
+        .select()
+        .from(memberNotes)
+        .where(eq(memberNotes.userUid, uid))
+        .orderBy(desc(memberNotes.updatedAt))
+        .limit(50);
+      res.json(rows);
+    } catch (error) {
+      console.error('Fetch member notes failed:', error);
+      res.status(500).json({ error: 'Unable to load reflection notes.' });
+    }
+  });
+
+  app.post('/api/member/notes', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const uid = req.profile!.uid;
+      const body = req.body || {};
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0, 180) : '';
+      const content = typeof body.content === 'string' ? body.content.trim().slice(0, 5000) : '';
+      const bibleReference =
+        typeof body.bibleReference === 'string' && body.bibleReference.trim()
+          ? body.bibleReference.trim().slice(0, 120)
+          : null;
+
+      if (!title || !content) {
+        return res.status(400).json({ error: 'Title and note content are required.' });
+      }
+
+      const [saved] = await db
+        .insert(memberNotes)
+        .values({
+          userUid: uid,
+          title,
+          bibleReference,
+          content,
+        })
+        .returning();
+
+      res.status(201).json(saved);
+    } catch (error) {
+      console.error('Create member note failed:', error);
+      res.status(500).json({ error: 'Unable to save reflection note.' });
+    }
+  });
+
+  app.delete('/api/member/notes/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+    try {
+      const id = req.params.id;
+      if (!isUuid(id)) {
+        return res.status(400).json({ error: 'Invalid note ID.' });
+      }
+      const uid = req.profile!.uid;
+      await db
+        .delete(memberNotes)
+        .where(and(eq(memberNotes.id, id), eq(memberNotes.userUid, uid)));
+      res.json({ deleted: true });
+    } catch (error) {
+      console.error('Delete member note failed:', error);
+      res.status(500).json({ error: 'Unable to delete reflection note.' });
+    }
+  });
+
+  // =========================================================================
+  // ADMIN API ROUTES (Protected by Supabase Auth + PostgreSQL RBAC)
   // =========================================================================
   app.get('/api/admin/me', requireAuth, async (req: AuthRequest, res: Response) => {
     res.json({ profile: req.profile });

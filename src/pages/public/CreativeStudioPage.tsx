@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Compass,
   Download,
@@ -21,13 +20,13 @@ import {
   VideoAspectRatio,
 } from '../../utils/aiHelpers.ts';
 import { SeoSync } from '../../components/SeoSync.tsx';
-import { auth, logStudioCreation } from '../../lib/firebase.ts';
+import { useAuth } from '../../contexts/AuthContext.tsx';
 
 type StudioTab = 'image' | 'video' | 'maps';
 
 export function CreativeStudioPage({ lang }: { lang: LangCode }) {
   const [tab, setTab] = useState<StudioTab>('image');
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(auth.currentUser);
+  const { user: currentUser } = useAuth();
 
   // Image Generation & Editing State
   const [imgPrompt, setImgPrompt] = useState('');
@@ -66,11 +65,6 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
     model: string;
   } | null>(null);
 
-  useEffect(() => {
-    return onAuthStateChanged(auth, (u) => {
-      setFirebaseUser(u);
-    });
-  }, []);
 
   const readFileAsDataUrl = (
     file: File,
@@ -131,14 +125,6 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
         caption: json.caption || '',
         model: json.model || 'gemini-nano-banana-2.1',
       });
-      if (firebaseUser) {
-        void logStudioCreation(firebaseUser, {
-          kind: imgSourceUrl ? 'image_edit' : 'image_generate',
-          prompt: imgPrompt.trim(),
-          model: json.model || 'gemini-nano-banana-2.1',
-          aspectRatio: imgAspectRatio,
-        }).catch(() => {});
-      }
     } catch (err: any) {
       setImgError({ message: err?.message || 'Network error while reaching image studio.' });
     } finally {
@@ -176,14 +162,6 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
         model: json.model || 'gemini-omni-1.2-flash',
         aspectRatio: json.aspectRatio || vidAspectRatio,
       });
-      if (firebaseUser) {
-        void logStudioCreation(firebaseUser, {
-          kind: 'video_animate',
-          prompt: vidPrompt.trim() || 'Sanctuary photo animation',
-          model: json.model || 'gemini-omni-1.2-flash',
-          aspectRatio: vidAspectRatio,
-        }).catch(() => {});
-      }
     } catch (err: any) {
       setVidError({ message: err?.message || 'Unable to complete video generation.' });
     } finally {
@@ -216,13 +194,6 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
         sources: Array.isArray(json.sources) ? json.sources : [],
         model: json.model || 'gemini-4-hydrogen',
       });
-      if (firebaseUser) {
-        void logStudioCreation(firebaseUser, {
-          kind: 'maps_grounding',
-          prompt: mapsPrompt.trim(),
-          model: json.model || 'gemini-4-hydrogen',
-        }).catch(() => {});
-      }
     } catch (err: any) {
       setMapsError(err?.message || 'Unable to query Google Maps grounding.');
     } finally {
@@ -310,13 +281,13 @@ export function CreativeStudioPage({ lang }: { lang: LangCode }) {
             to={`/${lang}/member`}
             className="text-xs font-semibold text-[#17365D] hover:underline"
           >
-            {firebaseUser
+            {currentUser
               ? lang === 'ta'
-                ? 'உங்கள் படைப்பு வரலாற்றைக் காண்க →'
-                : 'View Saved Studio History →'
+                ? 'உங்கள் உறுப்பினர் குறிப்பேடு →'
+                : 'Open Member Notebook →'
               : lang === 'ta'
-                ? 'வரலாற்றைச் சேமிக்க உள்நுழையவும் →'
-                : 'Sign in to save prompt history →'}
+                ? 'குறிப்பேட்டிற்கு உள்நுழையவும் →'
+                : 'Sign in to Member Notebook →'}
           </Link>
         </div>
 

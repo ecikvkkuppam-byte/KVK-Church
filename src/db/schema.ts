@@ -251,6 +251,42 @@ export const auditLogs = pgTable('audit_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const memberBookmarks = pgTable(
+  'member_bookmarks',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userUid: text('user_uid').notNull(),
+    targetType: text('target_type').notNull(), // sermon | devotional | event
+    targetId: text('target_id').notNull(),
+    title: text('title').notNull(),
+    subtitle: text('subtitle'),
+    url: text('url').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('member_bookmarks_user_target_uidx').on(
+      table.userUid,
+      table.targetType,
+      table.targetId
+    ),
+    index('member_bookmarks_user_idx').on(table.userUid),
+  ]
+);
+
+export const memberNotes = pgTable(
+  'member_notes',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userUid: text('user_uid').notNull(),
+    title: text('title').notNull(),
+    bibleReference: text('bible_reference'),
+    content: text('content').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [index('member_notes_user_idx').on(table.userUid)]
+);
+
 // Drizzle Relations
 export const pagesRelations = relations(pages, ({ many }) => ({
   translations: many(pageTranslations),
