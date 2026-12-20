@@ -1,22 +1,70 @@
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
+import supabaseConfig from '../../supabase-config.json';
 
 export type { User as SupabaseUser };
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey =
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+function resolveSupabaseUrl(candidate: string | undefined, fallback: string): string {
+  const trimmed = candidate?.trim();
+  if (trimmed) {
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.hostname.includes('.')
+      ) {
+        return trimmed.replace(/\/+$/, '');
+      }
+    } catch {
+      // Ignore malformed env var and fall back to public config
+    }
+  }
+  return fallback.trim().replace(/\/+$/, '');
+}
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+function resolveSupabasePublicKey(candidate: string | undefined, fallback: string): string {
+  const trimmed = candidate?.trim();
+  if (
+    trimmed &&
+    !trimmed.startsWith('sb_secret_') &&
+    (trimmed.startsWith('sb_publishable_') ||
+      (trimmed.startsWith('eyJ') && trimmed.split('.').length === 3))
+  ) {
+    return trimmed;
+  }
+  return fallback.trim();
+}
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
+export const supabaseUrl = resolveSupabaseUrl(
+  import.meta.env.VITE_SUPABASE_URL as string | undefined,
+  supabaseConfig.url
+);
+export const supabaseAnonKey = resolveSupabasePublicKey(
+  import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+  supabaseConfig.publishableKey
+);
+
+function buildBrowserSupabaseClient(url: string, key: string): SupabaseClient | null {
+  if (!url || !key) return null;
+  try {
+    return createClient(url, key, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
-    })
-  : null;
+    });
+  } catch (err) {
+    console.error('Failed to initialize Supabase client:', err);
+    return null;
+  }
+}
+
+export const supabase: SupabaseClient | null = buildBrowserSupabaseClient(
+  supabaseUrl,
+  supabaseAnonKey
+);
+
+export const isSupabaseConfigured = Boolean(supabase);
 
 export interface MemberBookmarkRecord {
   id: string;

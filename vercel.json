@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "certs/supabase-ca.crt"
+      "includeFiles": "{certs/supabase-ca.crt,supabase-config.json}"
     }
   },
   "headers": [

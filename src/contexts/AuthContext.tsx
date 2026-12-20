@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { Session, User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase.ts';
+import { isSupabaseConfigured, supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase.ts';
 
 export interface StaffProfile {
   id: string;
@@ -97,6 +97,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setAuthError(null);
+    try {
+      const settingsRes = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+        headers: { apikey: supabaseAnonKey },
+      });
+      if (settingsRes.ok) {
+        const settings = (await settingsRes.json()) as { external?: { google?: boolean } };
+        if (settings.external?.google === false) {
+          setAuthError(
+            'Google Sign-In is turned off in your Supabase project. Enable it under Supabase → Authentication → Providers → Google, or sign in with Email & Password above.'
+          );
+          return;
+        }
+      }
+    } catch {
+      // Proceed to OAuth redirect if settings preflight cannot be reached
+    }
     const targetPath = redirectPath || window.location.pathname || '/admin';
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

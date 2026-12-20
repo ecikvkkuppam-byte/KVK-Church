@@ -4,6 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/index.ts';
 import { profiles } from '../db/schema.ts';
 import { AdminModule, canAccessAdminModule } from '../utils/validation.ts';
+import supabaseConfig from '../../supabase-config.json';
 
 export interface VerifiedAuthUser {
   uid: string;
@@ -30,17 +31,62 @@ const OWNER_EMAIL = 'ecikvkkuppam@gmail.com';
 
 let cachedSupabase: SupabaseClient | null = null;
 
+function resolveServerSupabaseUrl(candidates: Array<string | undefined>, fallback: string): string {
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (!trimmed) continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.hostname.includes('.')
+      ) {
+        return trimmed.replace(/\/+$/, '');
+      }
+    } catch {
+      // Ignore malformed env var and continue checking fallbacks
+    }
+  }
+  return fallback.trim().replace(/\/+$/, '');
+}
+
+function resolveServerSupabaseKey(candidates: Array<string | undefined>, fallback: string): string {
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (
+      trimmed &&
+      !trimmed.startsWith('sb_secret_') &&
+      (trimmed.startsWith('sb_publishable_') ||
+        (trimmed.startsWith('eyJ') && trimmed.split('.').length === 3))
+    ) {
+      return trimmed;
+    }
+  }
+  return fallback.trim();
+}
+
 function getServerSupabaseClient(): SupabaseClient | null {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const url = resolveServerSupabaseUrl(
+    [process.env.SUPABASE_URL, process.env.VITE_SUPABASE_URL],
+    supabaseConfig.url || ''
+  );
+  const key = resolveServerSupabaseKey(
+    [process.env.SUPABASE_ANON_KEY, process.env.VITE_SUPABASE_ANON_KEY],
+    supabaseConfig.publishableKey || ''
+  );
   if (!url || !key) return null;
   if (!cachedSupabase) {
-    cachedSupabase = createClient(url, key, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    });
+    try {
+      cachedSupabase = createClient(url, key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      });
+    } catch (err) {
+      console.error('Failed to initialize server Supabase client:', err);
+      return null;
+    }
   }
   return cachedSupabase;
 }
